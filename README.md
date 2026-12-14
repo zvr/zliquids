@@ -6,7 +6,7 @@ Every nonempty container in the final state must be full and contain a single co
 
 ## Input
 
-Pass the puzzle file on the command line. Each line describes one container, with its contents listed top-most first. Use `-` for an empty slot; empty slots must follow any liquid in that line. The capacity of every container is the greatest number of slots on any input line.
+Pass the puzzle file on the command line. Each line describes one container, with its contents listed top-most first. Use `-` for an empty slot; empty slots must follow any liquid in that line. The capacity of every container is the greatest number of slots on any input line. A container may optionally have a name followed by a colon, for example `top-left: red red black`. Named containers are referred to by name in move instructions and verbose states; unnamed containers use their 1-based order in the puzzle. Names must be unique.
 
 ## Usage
 
@@ -14,6 +14,7 @@ Pass the puzzle file on the command line. Each line describes one container, wit
 python solve.py sample-1
 python solve.py -v sample-1
 python solve.py -D sample-1
+python solve.py -v named-puzzle.txt
 ```
 
 The program prints the moves to solve the puzzle. The `-v/--verbose` option also prints the container contents after each move. The `-D/--debug` option reports search progress to standard error. Container numbers in the output start at 1. An already-solved puzzle is reported as such; an unsolvable puzzle prints an error and exits with a non-zero status.

@@ -10,13 +10,18 @@ import itertools
 import sys
 import time
 from pathlib import Path
+from typing import Optional
 
 
 State = tuple[tuple[str, ...], ...]
+Labels = tuple[Optional[str], ...]
+StateKey = tuple[tuple[tuple[int, tuple[str, ...]], ...], tuple[tuple[str, ...], ...]]
 
 
-def read_puzzle(path: Path) -> tuple[State, int]:
+def read_puzzle(path: Path) -> tuple[State, int, Labels]:
     containers = []
+    labels = []
+    seen_labels = set()
     capacity = 0
 
     try:
@@ -25,19 +30,32 @@ def read_puzzle(path: Path) -> tuple[State, int]:
         raise ValueError(f"cannot read {path}: {error}") from error
 
     for line_number, line in enumerate(lines, start=1):
-        tokens = line.split()
-        if not tokens:
-            continue
+        label, separator, contents = line.partition(":")
+        if separator:
+            label = label.strip()
+            if not label:
+                raise ValueError(f"line {line_number}: container name cannot be empty")
+            if label in seen_labels:
+                raise ValueError(f"line {line_number}: duplicate container name {label!r}")
+            seen_labels.add(label)
+            tokens = contents.split()
+        else:
+            label = None
+            tokens = line.split()
+            if not tokens:
+                continue
+
         capacity = max(capacity, len(tokens))
         first_empty = next((index for index, token in enumerate(tokens) if token == "-"), len(tokens))
         if any(token != "-" for token in tokens[first_empty:]):
             raise ValueError(f"line {line_number}: empty slots must follow all liquids")
         containers.append(tuple(tokens[:first_empty]))
+        labels.append(label)
 
     if not containers:
         raise ValueError("the puzzle contains no containers")
 
-    return tuple(containers), capacity
+    return tuple(containers), capacity, tuple(labels)
 
 
 def is_solved(state: State, capacity: int) -> bool:
@@ -47,8 +65,14 @@ def is_solved(state: State, capacity: int) -> bool:
     )
 
 
-def state_key(state: State) -> State:
-    return tuple(sorted(state))
+def state_key(state: State, labels: Labels) -> StateKey:
+    named = tuple(
+        (index, container)
+        for index, (container, label) in enumerate(zip(state, labels))
+        if label is not None
+    )
+    unnamed = tuple(sorted(container for container, label in zip(state, labels) if label is None))
+    return named, unnamed
 
 
 def top_run_length(container: tuple[str, ...]) -> int:
@@ -59,20 +83,26 @@ def top_run_length(container: tuple[str, ...]) -> int:
     return len(container)
 
 
-def transitions(state: State, capacity: int):
+def transitions(state: State, capacity: int, labels: Labels):
     seen_sources = set()
     for source_index, source in enumerate(state):
-        if not source or source in seen_sources:
+        if not source:
             continue
-        seen_sources.add(source)
+        if labels[source_index] is None:
+            if source in seen_sources:
+                continue
+            seen_sources.add(source)
         color = source[0]
         run_length = top_run_length(source)
 
         seen_destinations = set()
         for destination_index, destination in enumerate(state):
-            if source_index == destination_index or destination in seen_destinations:
+            if source_index == destination_index:
                 continue
-            seen_destinations.add(destination)
+            if labels[destination_index] is None:
+                if destination in seen_destinations:
+                    continue
+                seen_destinations.add(destination)
             if len(destination) == capacity:
                 continue
             if destination and destination[0] != color:
@@ -94,12 +124,19 @@ def heuristic(state: State) -> int:
     )
 
 
-def solve(initial_state: State, capacity: int, debug: bool = False):
+def solve(
+    initial_state: State,
+    capacity: int,
+    debug: bool = False,
+    labels: Optional[Labels] = None,
+):
     started_at = time.perf_counter()
+    if labels is None:
+        labels = (None,) * len(initial_state)
     if is_solved(initial_state, capacity):
         return []
 
-    initial_key = state_key(initial_state)
+    initial_key = state_key(initial_state, labels)
     serial = itertools.count()
     states = [initial_state]
     costs = [0]
@@ -112,7 +149,7 @@ def solve(initial_state: State, capacity: int, debug: bool = False):
     while frontier:
         _, cost, _, node = heapq.heappop(frontier)
         state = states[node]
-        key = state_key(state)
+        key = state_key(state, labels)
         if best_node.get(key) != node:
             continue
         if is_solved(state, capacity):
@@ -138,8 +175,8 @@ def solve(initial_state: State, capacity: int, debug: bool = False):
                 file=sys.stderr,
             )
 
-        for next_state, source, destination, color, amount in transitions(state, capacity):
-            next_key = state_key(next_state)
+        for next_state, source, destination, color, amount in transitions(state, capacity, labels):
+            next_key = state_key(next_state, labels)
             next_cost = cost + 1
             previous_node = best_node.get(next_key)
             if previous_node is not None and next_cost >= costs[previous_node]:
@@ -164,9 +201,13 @@ def solve(initial_state: State, capacity: int, debug: bool = False):
     return None
 
 
-def format_state(state: State) -> str:
+def format_container(index: int, labels: Labels) -> str:
+    return labels[index] if labels[index] is not None else str(index + 1)
+
+
+def format_state(state: State, labels: Labels) -> str:
     return " | ".join(
-        f"{index + 1}: {' '.join(container) if container else '-'}"
+        f"{format_container(index, labels)}: {' '.join(container) if container else '-'}"
         for index, container in enumerate(state)
     )
 
@@ -179,11 +220,11 @@ def main() -> int:
     args = parser.parse_args()
 
     try:
-        initial_state, capacity = read_puzzle(args.puzzle)
+        initial_state, capacity, labels = read_puzzle(args.puzzle)
     except ValueError as error:
         parser.error(str(error))
 
-    moves = solve(initial_state, capacity, debug=args.debug)
+    moves = solve(initial_state, capacity, debug=args.debug, labels=labels)
     if moves is None:
         print("No solution found.", file=sys.stderr)
         return 1
@@ -193,13 +234,16 @@ def main() -> int:
 
     state = initial_state
     for number, (source, destination, color, amount) in enumerate(moves, start=1):
-        print(f"{number}. Pour {amount} {color} from container {source + 1} to container {destination + 1}")
+        print(
+            f"{number}. Pour {amount} {color} from {format_container(source, labels)} "
+            f"to {format_container(destination, labels)}"
+        )
         next_state = list(state)
         next_state[source] = next_state[source][amount:]
         next_state[destination] = (color,) * amount + next_state[destination]
         state = tuple(next_state)
         if args.verbose:
-            print(f"   {format_state(state)}")
+            print(f"   {format_state(state, labels)}")
 
     return 0
 
