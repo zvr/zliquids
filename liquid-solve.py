@@ -10,11 +10,9 @@ import itertools
 import sys
 import time
 from pathlib import Path
-from typing import Optional
-
 
 State = tuple[tuple[str, ...], ...]
-Labels = tuple[Optional[str], ...]
+Labels = tuple[str | None, ...]
 StateKey = tuple[tuple[tuple[int, tuple[str, ...]], ...], tuple[tuple[str, ...], ...]]
 
 
@@ -36,7 +34,9 @@ def read_puzzle(path: Path) -> tuple[State, int, Labels]:
             if not label:
                 raise ValueError(f"line {line_number}: container name cannot be empty")
             if label in seen_labels:
-                raise ValueError(f"line {line_number}: duplicate container name {label!r}")
+                raise ValueError(
+                    f"line {line_number}: duplicate container name {label!r}"
+                )
             seen_labels.add(label)
             tokens = contents.split()
         else:
@@ -46,7 +46,9 @@ def read_puzzle(path: Path) -> tuple[State, int, Labels]:
                 continue
 
         capacity = max(capacity, len(tokens))
-        first_empty = next((index for index, token in enumerate(tokens) if token == "-"), len(tokens))
+        first_empty = next(
+            (index for index, token in enumerate(tokens) if token == "-"), len(tokens)
+        )
         if any(token != "-" for token in tokens[first_empty:]):
             raise ValueError(f"line {line_number}: empty slots must follow all liquids")
         containers.append(tuple(tokens[:first_empty]))
@@ -71,7 +73,9 @@ def state_key(state: State, labels: Labels) -> StateKey:
         for index, (container, label) in enumerate(zip(state, labels))
         if label is not None
     )
-    unnamed = tuple(sorted(container for container, label in zip(state, labels) if label is None))
+    unnamed = tuple(
+        sorted(container for container, label in zip(state, labels) if label is None)
+    )
     return named, unnamed
 
 
@@ -119,7 +123,11 @@ def transitions(state: State, capacity: int, labels: Labels):
 
 def heuristic(state: State) -> int:
     return sum(
-        sum(1 for index in range(1, len(container)) if container[index] != container[index - 1])
+        sum(
+            1
+            for index in range(1, len(container))
+            if container[index] != container[index - 1]
+        )
         for container in state
     )
 
@@ -128,7 +136,7 @@ def solve(
     initial_state: State,
     capacity: int,
     debug: bool = False,
-    labels: Optional[Labels] = None,
+    labels: Labels | None = None,
 ):
     started_at = time.perf_counter()
     if labels is None:
@@ -175,7 +183,9 @@ def solve(
                 file=sys.stderr,
             )
 
-        for next_state, source, destination, color, amount in transitions(state, capacity, labels):
+        for next_state, source, destination, color, amount in transitions(
+            state, capacity, labels
+        ):
             next_key = state_key(next_state, labels)
             next_cost = cost + 1
             previous_node = best_node.get(next_key)
@@ -214,9 +224,18 @@ def format_state(state: State, labels: Labels) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Solve a liquid-pouring puzzle.")
-    parser.add_argument("puzzle", type=Path, help="file containing one container per line")
-    parser.add_argument("-v", "--verbose", action="store_true", help="show the container state after each move")
-    parser.add_argument("-D", "--debug", action="store_true", help="show search progress on stderr")
+    parser.add_argument(
+        "puzzle", type=Path, help="file containing one container per line"
+    )
+    parser.add_argument(
+        "-v",
+        "--verbose",
+        action="store_true",
+        help="show the container state after each move",
+    )
+    parser.add_argument(
+        "-D", "--debug", action="store_true", help="show search progress on stderr"
+    )
     args = parser.parse_args()
 
     try:
