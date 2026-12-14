@@ -1,0 +1,6 @@
+.vs/
+.venv/
+venv/
+*.pyc
+*.pyd
+*.pyo
