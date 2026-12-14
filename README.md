@@ -2,7 +2,7 @@
 
 Solve liquid pouring puzzles with Python 3.
 
-All liquid should be grouped into containers of the same liquid. You can pour the top-most contiguous group onto the same colour or into an empty container. A pour transfers as much of that group as the destination can hold.
+Every nonempty container in the final state must be full and contain a single color; empty containers are allowed, and a color may occupy multiple containers. You can pour the top-most contiguous group onto the same color or into an empty container. A pour transfers as much of that group as the destination can hold.
 
 ## Input
 
@@ -13,7 +13,8 @@ Pass the puzzle file on the command line. Each line describes one container, wit
 ```text
 python solve.py sample-1
 python solve.py -v sample-1
+python solve.py -D sample-1
 ```
 
-The program prints the moves to solve the puzzle. The `-v/--verbose` option also prints the container contents after each move. Container numbers in the output start at 1. An already-solved puzzle is reported as such; an unsolvable puzzle prints an error and exits with a non-zero status.
+The program prints the moves to solve the puzzle. The `-v/--verbose` option also prints the container contents after each move. The `-D/--debug` option reports search progress to standard error. Container numbers in the output start at 1. An already-solved puzzle is reported as such; an unsolvable puzzle prints an error and exits with a non-zero status.
 

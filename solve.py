@@ -8,6 +8,7 @@ import argparse
 import heapq
 import itertools
 import sys
+import time
 from pathlib import Path
 
 
@@ -39,8 +40,11 @@ def read_puzzle(path: Path) -> tuple[State, int]:
     return tuple(containers), capacity
 
 
-def is_solved(state: State) -> bool:
-    return all(not container or len(set(container)) == 1 for container in state)
+def is_solved(state: State, capacity: int) -> bool:
+    return all(
+        not container or (len(container) == capacity and len(set(container)) == 1)
+        for container in state
+    )
 
 
 def state_key(state: State) -> State:
@@ -73,7 +77,7 @@ def transitions(state: State, capacity: int):
                 continue
             if destination and destination[0] != color:
                 continue
-            if not destination and run_length == len(source) and len(source) == capacity:
+            if not destination and run_length == len(source):
                 continue
 
             amount = min(run_length, capacity - len(destination))
@@ -90,8 +94,9 @@ def heuristic(state: State) -> int:
     )
 
 
-def solve(initial_state: State, capacity: int):
-    if is_solved(initial_state):
+def solve(initial_state: State, capacity: int, debug: bool = False):
+    started_at = time.perf_counter()
+    if is_solved(initial_state, capacity):
         return []
 
     initial_key = state_key(initial_state)
@@ -102,6 +107,7 @@ def solve(initial_state: State, capacity: int):
     moves = [None]
     best_node = {initial_key: 0}
     frontier = [(heuristic(initial_state), 0, next(serial), 0)]
+    expanded = 0
 
     while frontier:
         _, cost, _, node = heapq.heappop(frontier)
@@ -109,12 +115,28 @@ def solve(initial_state: State, capacity: int):
         key = state_key(state)
         if best_node.get(key) != node:
             continue
-        if is_solved(state):
+        if is_solved(state, capacity):
+            if debug:
+                elapsed = time.perf_counter() - started_at
+                print(
+                    f"Search complete: solution found after {expanded} states expanded "
+                    f"({len(best_node)} discovered, {elapsed:.1f}s).",
+                    file=sys.stderr,
+                )
             solution = []
             while parents[node] is not None:
                 solution.append(moves[node])
                 node = parents[node]
             return list(reversed(solution))
+
+        expanded += 1
+        if debug and expanded % 1000 == 0:
+            elapsed = time.perf_counter() - started_at
+            print(
+                f"Search progress: {expanded} states expanded, {len(best_node)} discovered, "
+                f"{len(frontier)} queued ({elapsed:.1f}s).",
+                file=sys.stderr,
+            )
 
         for next_state, source, destination, color, amount in transitions(state, capacity):
             next_key = state_key(next_state)
@@ -132,6 +154,13 @@ def solve(initial_state: State, capacity: int):
             priority = next_cost + heuristic(next_state)
             heapq.heappush(frontier, (priority, next_cost, next(serial), next_node))
 
+    if debug:
+        elapsed = time.perf_counter() - started_at
+        print(
+            f"Search complete: no solution after {expanded} states expanded "
+            f"({len(best_node)} discovered, {elapsed:.1f}s).",
+            file=sys.stderr,
+        )
     return None
 
 
@@ -146,6 +175,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Solve a liquid-pouring puzzle.")
     parser.add_argument("puzzle", type=Path, help="file containing one container per line")
     parser.add_argument("-v", "--verbose", action="store_true", help="show the container state after each move")
+    parser.add_argument("-D", "--debug", action="store_true", help="show search progress on stderr")
     args = parser.parse_args()
 
     try:
@@ -153,7 +183,7 @@ def main() -> int:
     except ValueError as error:
         parser.error(str(error))
 
-    moves = solve(initial_state, capacity)
+    moves = solve(initial_state, capacity, debug=args.debug)
     if moves is None:
         print("No solution found.", file=sys.stderr)
         return 1
