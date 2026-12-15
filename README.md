@@ -17,5 +17,7 @@ python liquid-solve.py -D sample-1
 python liquid-solve.py -v named-puzzle.txt
 ```
 
+The program uses A* search to find a solution with the minimum number of pours under the rules above. This optimal search is always enabled; no special option is needed. Large puzzles can require substantial time and memory.
+
 The program prints the moves to solve the puzzle. The `-v/--verbose` option also prints the container contents after each move. The `-D/--debug` option reports search progress to standard error. Container numbers in the output start at 1. An already-solved puzzle is reported as such; an unsolvable puzzle prints an error and exits with a non-zero status.
 
