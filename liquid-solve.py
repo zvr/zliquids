@@ -46,12 +46,17 @@ def read_puzzle(path: Path) -> tuple[State, int, Labels]:
                 continue
 
         capacity = max(capacity, len(tokens))
-        first_empty = next(
-            (index for index, token in enumerate(tokens) if token == "-"), len(tokens)
+        first_liquid = next(
+            (index for index, token in enumerate(tokens) if token != "-"), len(tokens)
         )
-        if any(token != "-" for token in tokens[first_empty:]):
-            raise ValueError(f"line {line_number}: empty slots must follow all liquids")
-        containers.append(tuple(tokens[:first_empty]))
+        last_liquid = next(
+            (index for index in range(len(tokens) - 1, -1, -1) if tokens[index] != "-"),
+            -1,
+        )
+        liquids = tokens[first_liquid : last_liquid + 1]
+        if "-" in liquids:
+            raise ValueError(f"line {line_number}: empty slots cannot be between liquids")
+        containers.append(tuple(liquids))
         labels.append(label)
 
     if not containers:
