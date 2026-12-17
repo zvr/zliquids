@@ -1,0 +1,7 @@
+top1: red ciel green orange
+top2: - green purple green
+top3: - purple green red
+top4: ciel red orange purple
+bottom-left: - purple orange ciel
+bottom-middle: - orange red ciel
+bottom-right: - - - -
